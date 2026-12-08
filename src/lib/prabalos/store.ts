@@ -44,6 +44,7 @@ const K = {
   session: (jti: string) => `pos:sess:${jti}`,
   authLog: "pos:authlog",
   loginFail: (ip: string) => `pos:lf:${ip}`,
+  restart: "pos:cmd:restart",
 } as const;
 
 const MSG_CAP = 50;
@@ -477,6 +478,7 @@ export async function touchDevice(
   if (telemetry.largestBlock !== undefined) fields.largestBlock = String(telemetry.largestBlock);
   if (telemetry.queue !== undefined) fields.queue = String(telemetry.queue);
   if (telemetry.ip !== undefined) fields.ip = telemetry.ip;
+  if (telemetry.lastEvt !== undefined) fields.lastEvt = telemetry.lastEvt.slice(0, 32);
   await redis().hset(K.health(device), fields);
 }
 
@@ -492,7 +494,27 @@ export async function getDeviceHealth(device: string): Promise<DeviceHealth | nu
     largestBlock: int(h, "largestBlock"),
     queue: int(h, "queue"),
     ip: str(h, "ip"),
+    lastEvt: str(h, "lastEvt"),
   };
+}
+
+/**
+ * Asks the device to reboot at its next poll.
+ *
+ * Bumps the version so the device's ETag misses and it receives a full payload
+ * rather than a 304, which is the only response that can carry the flag. The
+ * TTL bounds a request the device never collects: a restart asked for while it
+ * is offline should not fire hours later.
+ */
+export async function requestRestart(): Promise<void> {
+  await redis().set(K.restart, nowSec(), { ex: 900 });
+  await redis().incr(K.version);
+}
+
+/** Collects and clears a pending restart, so it is delivered exactly once and
+ *  a rebooted device can never be told to reboot again. */
+export async function takeRestart(): Promise<boolean> {
+  return (await redis().getdel(K.restart)) !== null;
 }
 
 /* ------------------------------------------------------------------ */

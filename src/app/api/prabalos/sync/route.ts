@@ -6,6 +6,7 @@ import {
   getState,
   getVersion,
   listMessages,
+  takeRestart,
   touchDevice,
 } from "@/lib/prabalos/store";
 import {
@@ -84,6 +85,7 @@ export async function GET(req: Request): Promise<Response> {
         heap: numHeader(req, "x-pos-heap"),
         largestBlock: numHeader(req, "x-pos-block"),
         queue: numHeader(req, "x-pos-queue"),
+        lastEvt: req.headers.get("x-pos-evt") ?? undefined,
         ip: clientIp(req),
       });
     }
@@ -101,6 +103,7 @@ export async function GET(req: Request): Promise<Response> {
       heap: numHeader(req, "x-pos-heap"),
       largestBlock: numHeader(req, "x-pos-block"),
       queue: numHeader(req, "x-pos-queue"),
+      lastEvt: req.headers.get("x-pos-evt") ?? undefined,
       ip: clientIp(req),
     });
   }
@@ -110,7 +113,7 @@ export async function GET(req: Request): Promise<Response> {
 
   const runningVersion = req.headers.get("x-pos-fw") ?? "";
 
-  const [state, music, messages, counters, incoming, voice, firmware] = await Promise.all([
+  const [state, music, messages, counters, incoming, voice, firmware, restart] = await Promise.all([
     getState(),
     getMusic(),
     listMessages(msgLimit),
@@ -118,6 +121,7 @@ export async function GET(req: Request): Promise<Response> {
     getIncoming(),
     getVoiceNote().catch(() => null),
     getFirmware().catch(() => null),
+    takeRestart().catch(() => false),
   ]);
 
   // Recorded from the firmware we just fetched, rather than fetching it again.
@@ -170,6 +174,9 @@ export async function GET(req: Request): Promise<Response> {
     ...(firmware && firmware.version !== runningVersion
       ? { fw: { ver: firmware.version, sha: firmware.sha256, bytes: firmware.bytes } }
       : {}),
+    // One-shot, already cleared by takeRestart(). Firmware older than 1.4.1
+    // ignores the field, so asking an old device to restart is harmless.
+    ...(restart ? { restart: true } : {}),
   };
 
   return Response.json(payload, {

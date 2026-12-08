@@ -175,7 +175,7 @@ export default function OsConsole({ initial }: { initial: Overview }) {
         <Compose data={data} post={post} busy={busy} />
         <Voice data={data} refresh={refresh} say={say} />
         <FromHome data={data} />
-        <Device data={data} now={now} />
+        <Device data={data} now={now} post={post} busy={busy} />
         <Security data={data} />
         <Panel title="Drawing from home">
           <DrawingPanel
@@ -636,7 +636,17 @@ function Counter({
   );
 }
 
-function Device({ data, now }: { data: Overview; now: number }) {
+function Device({
+  data,
+  now,
+  post,
+  busy,
+}: {
+  data: Overview;
+  now: number;
+  post: Post;
+  busy: string | null;
+}) {
   const h = data.health;
   const age = h?.lastSeen ? now - h.lastSeen : null;
 
@@ -674,8 +684,30 @@ function Device({ data, now }: { data: Overview; now: number }) {
           />
           <Stat k="Queued events" v={String(h.queue)} warn={h.queue > 0} />
           <Stat k="Local IP" v={h.ip || ", "} />
+          <Stat
+            k="Last press sent"
+            v={h.lastEvt || ", "}
+            warn={Boolean(h.lastEvt) && h.lastEvt !== "ok"}
+          />
         </dl>
       )}
+
+      {/* Raises a flag the next poll collects, so it takes up to one poll
+          interval. Queued presses are in NVS and survive the reboot. */}
+      <button
+        disabled={busy !== null || !h}
+        onClick={() =>
+          post(
+            "/api/prabalos/admin/restart",
+            {},
+            "restart",
+            "Restart requested: the device reboots at its next poll",
+          )
+        }
+        className="mono mt-3 w-full border border-line px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-mute transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+      >
+        Restart device
+      </button>
 
       {blockWarn && (
         <p className="mono mt-3 text-[10px] leading-relaxed text-amber-400">

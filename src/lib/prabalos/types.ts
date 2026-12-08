@@ -139,6 +139,10 @@ export interface DeviceHealth {
   /** Pending events in the NVS ring buffer. */
   queue: number;
   ip: string;
+  /** Result of the device's most recent event POST, as the firmware saw it:
+   *  "ok", an HTTP status such as "401", or a local failure such as "low_memory".
+   *  The only window onto presses that never reach the server. */
+  lastEvt: string;
 }
 
 /** One inbox row as the device renders it — preview only, no body. */
@@ -205,4 +209,6 @@ export interface SyncPayload {
   voice?: { id: string; secs: number; played: boolean };
   /** Present only when published firmware differs from what the device runs. */
   fw?: { ver: string; sha: string; bytes: number };
+  /** One-shot: present once after a restart is requested from /os. */
+  restart?: boolean;
 }
