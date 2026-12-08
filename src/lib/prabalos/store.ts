@@ -517,7 +517,16 @@ export async function rateLimit(
 ): Promise<{ ok: boolean; count: number }> {
   const key = K.rate(bucket);
   const count = await redis().incr(key);
-  if (count === 1) await redis().expire(key, windowSec);
+  // INCR and EXPIRE are two separate calls. If the EXPIRE ever fails (a timeout,
+  // a killed invocation), the counter is left with no TTL, never resets, and the
+  // bucket answers 429 forever: the device's event queue jammed this way. Once
+  // over the limit, check for a missing TTL and restore it, so the bucket heals
+  // within one window. Under the limit this costs nothing extra.
+  if (count === 1) {
+    await redis().expire(key, windowSec);
+  } else if (count > limit && (await redis().ttl(key)) < 0) {
+    await redis().expire(key, windowSec);
+  }
   return { ok: count <= limit, count };
 }
 
