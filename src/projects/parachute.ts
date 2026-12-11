@@ -3,105 +3,161 @@ import type { Project } from "./types";
 /**
  * Data-driven parachute design.
  *
- * NYU Tandon course project, still in its simulation phase. Every number here
- * is a simulation estimate and is labelled as one: the physical drops that
- * would decide the question have not happened yet, and the page should not
- * read as if they had.
+ * NYU Tandon course project, finished in simulation. The team chose a
+ * simulation-only scope, so there were no physical drops: every number here is
+ * a CFD or surrogate estimate and is labelled as one. The midway result (the GA
+ * rediscovering a central vent) is kept, marked as midway, because it is why
+ * the question changed.
  */
 export const parachute: Project = {
   slug: "parachute",
   subdomain: "parachute",
   title: "Data-Driven Parachute Design",
-  subtitle: "Can a data-driven search beat a hole in the middle?",
-  status: "active-research",
+  subtitle: "Land as slowly as possible, and come back upright when tilted.",
+  status: "completed",
   year: "2026",
   role: "Author, course team project",
   category: "robot-systems",
   order: 0,
 
   thesis:
-    "Compare data-driven design methods on one honest question: given 250 cm² of plastic, which canopy shape lands slowest, and does a search over shapes find anything a central vent does not.",
+    "Once the canopy also has to right itself after a tilt, the obvious answer (a hole in the middle) stops working, and a CFD-in-the-loop search finds a six-armed star with a vent that no hand-made design matched.",
 
   summary:
-    "A MuJoCo drop simulator, OpenFOAM CFD on form-found canopies, a Gaussian-process surrogate and seven optimisers benchmarked on the same budget. In simulation the GA rediscovered the central vent, and a fresh CFD check showed its surrogate had been optimistic. Physical drops are next.",
+    "OpenFOAM CFD on form-found canopies, a Gaussian-process surrogate, and Bayesian optimisation, a GA and random search on one budget. At midway the search only rediscovered the central vent. With a self-righting constraint added, BO found a six-armed star that lands at 6.48 m/s and is stable at 10° and 20° of tilt, where all nine hand-made porous designs failed. Simulation only.",
 
   links: [
     {
-      label: "Repository",
+      label: "Repository (midway state; final code not yet pushed)",
       href: "https://github.com/00PrabalK00/DataDriven",
       kind: "repo",
     },
   ],
 
   stack: [
-    "MuJoCo",
     "OpenFOAM",
-    "MATLAB",
     "Python",
-    "pymoo",
     "scikit-learn",
-    "ESP32-S3",
-    "BNO085",
+    "pymoo",
+    "MATLAB",
+    "MuJoCo",
   ],
 
   problem: {
     heading: "Problem",
     body: [
-      "The setup is deliberately small: 250 cm² of plastic cut into any flat 2D shape, six lines, a payload dropped from 4 m. Free fall lands at 8.9 m/s. The objective is the lowest landing speed, with pitch stability as a second objective.",
-      "The course question is comparative: which data-driven design methods, encodings, dimensionality reduction, surrogate models and optimisers, actually help on a problem like this, judged by one scoring rule applied identically to every method. The obvious baseline is a plain canopy with a hole in the middle, and the interesting outcome is whether a search can beat it.",
+      "250 cm² of plastic cut into any flat shape, six lines, a payload of about 95 g. The goal is the lowest landing speed. Free fall lands at 8.9 m/s, a plain round canopy at about 6.46 m/s.",
+      "At midway, every method converged on a plain canopy with a central vent, and every optimiser was within about 0.05 m/s of random search. The feedback was fair: the search had found the obvious answer, and the ranking was inside the noise. So the question changed. A design now also has to be self-righting (pitch moment slope Cm_α below zero, so a tilted canopy swings back), cuttable from one sheet, and inflate steadily. The 12% vent fails that test: its Cm_α is +2.3e-3.",
     ],
   },
 
   built: {
     heading: "What I built",
     body: [
-      "The whole pipeline to date, from shape encoding to the benchmark, with every output tagged by evidence level so a simulation estimate cannot be mistaken for a measured result.",
+      "The full pipeline, from shape encoding to the final CFD campaign, with every output tagged as a simulation estimate.",
     ],
     points: [
-      "Shape encodings at 3, 7 and 9 variables, from outline and slit parameters to the heights of 61 smooth bumps in 9 symmetric groups; every design must be cuttable, and 78% of free-form samples pass",
-      "Form-finding by dynamic relaxation, turning a flat cut pattern into an inflated canopy shape",
-      "PCA, autoencoder and VAE dimensionality reduction over 1,883 sampled shapes",
-      "OpenFOAM v2406 CFD (k-ω SST) on form-found canopies, checked against reference drag coefficients for a disc and a cup",
-      "MuJoCo drop simulator with a virtual BNO085 IMU and virtual RealSense RGB-D, writing the same observation bundle a real drop will produce",
-      "A shared sim/real estimation pipeline: ArUco PnP, depth detection, LED clock sync, an error-state EKF with an RTS smoother",
-      "Gaussian-process surrogate and a benchmark of GA, PSO, multi-objective GA, Bayesian optimisation, simulated annealing, tabu search and random search",
-      "ESP32-S3 IMU logger firmware and a printed drop-day kit with cutting templates for the real tests",
+      "A 9-variable shape encoding: heights of smooth bumps in 9 groups with six-fold symmetry; every design must be cuttable from one sheet",
+      "Form-finding by dynamic relaxation, turning a flat cut pattern into an inflated canopy; only designs that inflate steadily go on to CFD",
+      "OpenFOAM v2406 CFD, steady RANS k-ω SST at 7 m/s, at 0°, 10° and 20° of tilt; 345 runs in the final campaign",
+      "A Gaussian-process surrogate (Matérn 5/2) on 7 shape features, trained only on designs that inflate",
+      "Bayesian optimisation with CFD in the loop (4 rounds of 5), a GA on the fixed surrogate, and random search, compared on designs sent to CFD",
+      "Midway: PCA, autoencoder and VAE over 1,883 sampled shapes, a MuJoCo drop simulator, and a seven-optimiser benchmark (later dropped, see below)",
     ],
   },
 
+  deepDive: [
+    {
+      heading: "1. The plan: simulate, then drop for real",
+      body: [
+        "The project started as a sim-to-real study. The plan was to compare data-driven design methods in simulation, then settle the question with physical drops from 4 m.",
+        "That first phase built a lot of machinery. Shape encodings at 3, 7 and 9 variables. PCA, an autoencoder and a VAE over 1,883 sampled shapes; the 9-D autoencoder reconstructed held-out shapes at 0.97 IoU. A MuJoCo drop simulator with a virtual BNO085 IMU and a virtual RealSense camera, writing the same data a real drop would. A sim/real estimation pipeline with ArUco pose, LED clock sync and an EKF with RTS smoothing. ESP32-S3 logger firmware and a printed drop-day kit with cutting templates.",
+      ],
+      media: {
+        file: "parachute-encoding.mp4",
+        type: "video",
+        caption: "How nine variables make a canopy, always 250 cm² of plastic",
+      },
+    },
+    {
+      heading: "2. Midway: the search finds a hole in the middle",
+      body: [
+        "A 780-run CFD inflation scan and 45 form-found designs showed that a small central vent, about 10–12% open, lands slowest: 6.31 m/s against 6.45 m/s for the plain canopy. Then seven optimisers searched the 9-variable space on a GP surrogate.",
+        "The best of them, a GA, rediscovered the central vent. Fresh CFD put its winner at 6.33 m/s, slightly worse than the vent itself, and the surrogate turned out 0.06–0.17 m/s optimistic on the winners. The optimiser ranking was within about 0.05 m/s of random search. A power estimate also showed that three physical drops per design could not separate gaps this small.",
+      ],
+      media: {
+        file: "parachute-ga-search.mp4",
+        type: "video",
+        caption: "Midway: the GA searching for speed alone, rediscovering the vent",
+      },
+    },
+    {
+      heading: "3. Changing the question",
+      body: [
+        "The midway feedback was that the GA had only found the obvious answer and that a 7-way ranking inside the noise meant nothing. We agreed.",
+        "So the problem gained a constraint that removes the obvious answer. A design must be self-righting: when tilted, its pitch moment pushes it back (Cm_α < 0). The 12% vent is not; it tips further. At the same time the scope was cut down to what could be done well. The project became simulation only, with no physical drops. The search space became just the 9 symmetric bump weights, without the autoencoder. The methods became BO with CFD in the loop, a GA on a fixed surrogate, and random search.",
+      ],
+    },
+    {
+      heading: "4. Four rounds of Bayesian optimisation",
+      body: [
+        "Round 1 was wasted: 4 of its 5 picks never inflated, because they went straight to CFD. From then on every candidate was form-found first, and 65 of 89 candidates passed that check over the campaign.",
+        "In rounds 2 and 3, all 10 picks were hole-ring designs, and all were unstable. They were still useful: they showed the surrogate where the stability edge lay. Along the way BO found three loopholes in the rules (see the experiments below), and each one was closed and its results thrown away. The surrogate was rebuilt on 7 shape features, trained only on designs that inflate. That raised its Cm_α rank correlation from −0.15 to 0.73–0.84.",
+        "In round 4 BO picked bo_r4_2 with an estimated 30% chance of being stable. CFD said it was: 6.48 m/s, Cm_α −11.7e-3 at 10° and −14.2e-3 at 20°.",
+      ],
+      media: {
+        file: "parachute-final-progress.png",
+        type: "image",
+        caption: "Best self-righting landing speed against designs sent to CFD",
+      },
+    },
+    {
+      heading: "5. The answer, and how new it is",
+      body: [
+        "The final design is a six-armed star whose arms fold down into a deep bell, with a hexagonal vent in the middle. It gives up 0.17 m/s against the unstable vent. Getting stability from holes instead costs 0.89 m/s. None of the nine hand-made porous designs self-righted. A hand-drawn star, made only after the data pointed to arms, was stable at 10° but failed at 20°.",
+        "The physics is not new: the shape resembles a cross (cruciform) parachute. What the data-driven search contributed is that it found the arms without being told, and tuned them together with a vent so that the design holds up at 20° where the hand-made version did not.",
+      ],
+      media: {
+        file: "parachute-final-gallery.png",
+        type: "image",
+        caption:
+          "Cut pattern and inflated shape: plain, vent, holes, random sample, hand-drawn star, GA and BO designs",
+      },
+    },
+  ],
+
   flows: [
     {
-      title: "From encoding to a checked design",
+      title: "One BO round",
       caption:
-        "The surrogate is cheap enough to search and wrong enough to need checking. Winners go back through fresh CFD rather than being reported off the model.",
+        "Every candidate is form-found before it costs a CFD run. Round 1 skipped that step and 4 of its 5 picks never inflated.",
       steps: [
         {
-          label: "Encode a shape",
-          detail: "3, 7 or 9 design variables; uncuttable shapes are rejected.",
+          label: "BO proposes 5 designs",
+          detail: "From the surrogate's estimate of speed and stability.",
         },
         {
-          label: "Form-find and run CFD",
-          detail: "Dynamic relaxation for the inflated shape, then OpenFOAM.",
-        },
-        {
-          label: "Fit the surrogate",
-          detail: "Gaussian process trained on the design-of-experiments runs.",
-        },
-        {
-          label: "Search on the surrogate",
-          detail: "GA, PSO, Bayesian optimisation and others, 200 evaluations each.",
-        },
-        {
-          label: "Fresh CFD on the winners",
+          label: "Form-find each one",
           tone: "decision",
           branches: [
-            { label: "Surrogate optimistic by 0.06 to 0.17 m/s", tone: "bad" },
-            { label: "All five checked winners inflated stably", tone: "good" },
+            { label: "Flaps or never inflates: dropped", tone: "bad" },
+            { label: "Inflates steadily: on to CFD", tone: "good" },
           ],
         },
         {
-          label: "Real drops decide",
-          detail: "Pending. Simulation estimates are not the result.",
+          label: "CFD at 0° and 10°",
+          detail: "Landing speed from drag; Cm_α from the moment change with tilt.",
+        },
+        {
+          label: "Self-righting?",
+          tone: "decision",
+          branches: [
+            { label: "Cm_α ≥ 0: unstable, but teaches the surrogate", tone: "bad" },
+            { label: "Cm_α < 0: candidate, re-checked at 20°", tone: "good" },
+          ],
+        },
+        {
+          label: "Refit the surrogate, next round",
         },
       ],
     },
@@ -109,36 +165,58 @@ export const parachute: Project = {
 
   metrics: [
     {
-      value: "6.31 m/s",
-      label: "Lowest checked landing speed, 12% central vent",
+      value: "6.48 m/s",
+      label: "Landing speed, best self-righting design",
       context:
-        "CFD estimate under the simulation's assumed payload and drop height, against 6.45 m/s for the plain canopy and 8.9 m/s free fall. Not yet a physical measurement.",
+        "bo_r4_2, from BO round 4: a six-armed star with a hexagonal central vent. CFD estimate; Cm_α −11.7e-3 over 0–10° and −14.2e-3 over 0–20°. Not a physical measurement.",
     },
     {
-      value: "0.97",
-      label: "Held-out IoU, 9-D autoencoder",
+      value: "0 of 9",
+      label: "Hand-made porous designs that self-right",
       context:
-        "Reconstruction overlap on sampled shapes the autoencoder never trained on, out of 1,883 sampled shapes.",
+        "Vents of 20, 30 and 40%, hole rings, slots, a vent plus ring. All landed at 6.33–6.57 m/s, and all had positive Cm_α in CFD.",
     },
     {
-      value: "−0.052 m/s",
-      label: "GA median best score against random search",
+      value: "0.17 m/s",
+      label: "Speed cost of stability from arms",
       context:
-        "200 evaluations × 10 runs per method on the surrogate, with 0.03 m/s test noise. GA median 6.260 m/s against 6.312 m/s for random search.",
+        "Relative to the 12% vent (6.31 m/s, unstable). Getting stability from holes instead costs 0.89 m/s: the best stable hole design needs 49% open area and lands at 7.20 m/s.",
     },
     {
-      value: "780",
-      label: "CFD runs in the inflation scan",
+      value: "345",
+      label: "CFD runs in the final campaign",
       context:
-        "Converged designs at both angles; 64% stable. Plus 130 CFD runs on canopies and 45 form-found converged designs.",
+        "328 finished and 317 force-converged. Median 23.1 min per run on 6 cores (n = 88). 65 of 89 candidates inflated steadily enough to be run.",
     },
   ],
 
   tables: [
     {
-      title: "Optimiser benchmark",
+      title: "Methods on the final problem",
       caption:
-        "Median best surrogate landing speed found, 200 evaluations × 10 runs. Lower is better. Simulation estimates.",
+        "Designs each method sent to CFD, how many self-righted, and the best landing speed among those. Not a ranking: the budgets differ and BO had CFD in the loop. CFD estimates.",
+      head: ["Method", "To CFD", "Self-righting", "Best (m/s)"],
+      rows: [
+        ["Bayesian optimisation", "16", "3", "6.48"],
+        ["GA on fixed surrogate", "5", "3", "6.54 (weakly stable), 6.56"],
+        ["Random search", "9", "2", "7.14"],
+      ],
+    },
+    {
+      title: "Surrogate, midway against final",
+      caption:
+        "Leave-one-out on 64 to 80 designs. Better inputs (7 shape features, non-inflating shapes removed) did more than more data.",
+      head: ["Measure", "Midway", "Final"],
+      rows: [
+        ["CdA rank correlation", "0.25", "0.83–0.90"],
+        ["Cm_α rank correlation", "−0.15", "0.73–0.84"],
+        ["Stable / unstable called correctly", "", "94–97%"],
+      ],
+    },
+    {
+      title: "Midway optimiser benchmark (superseded)",
+      caption:
+        "Median best surrogate landing speed, 200 evaluations × 10 runs, before the stability constraint. The spread is within the noise, which is why this comparison was dropped.",
       head: ["Method", "Median (m/s)", "IQR (m/s)"],
       rows: [
         ["GA", "6.260", "0.020"],
@@ -150,64 +228,81 @@ export const parachute: Project = {
         ["Tabu search", "6.475", "0.248"],
       ],
     },
-    {
-      title: "Surrogate against fresh CFD",
-      caption: "The three GA winners, as predicted and as re-checked.",
-      head: ["Design", "Predicted (m/s)", "CFD (m/s)"],
-      rows: [
-        ["GA winner 1", "6.27", "6.33"],
-        ["GA winner 2", "6.27", "6.44"],
-        ["GA winner 3", "6.27", "6.36"],
-      ],
-    },
   ],
 
   experiments: [
     {
-      name: "Vent against plain canopy",
-      question: "Does a central hole land slower than a plain canopy of the same area?",
-      method:
-        "CFD on form-found canopies with 0%, 12%, 30% and 49% open area, then 45 converged designs across open fractions.",
-      result:
-        "The 12% vent gave 6.31 m/s against 6.45 m/s plain, 0.14 m/s slower with 54% less pitch instability, though not yet self-righting. Around 10% open did best; above 30% drag falls away and speed rises.",
-    },
-    {
-      name: "Can a search beat the vent?",
+      name: "Midway: can a search beat the vent?",
       question:
-        "Does a data-driven search over nine shape variables find a canopy that beats the 12% vent?",
+        "Does a search over nine shape variables find a canopy that lands slower than a 12% central vent?",
       method:
         "GA on the GP surrogate, 200 evaluations, with the best designs re-checked by fresh CFD.",
       result:
-        "The GA reinvented the central hole. Its best design predicted 6.27 m/s but checked at 6.33 m/s in CFD, so the vent keeps the lowest checked estimate by 0.02 m/s, a gap with no uncertainty estimate yet.",
+        "The GA reinvented the central hole. Its best design predicted 6.27 m/s and checked at 6.33 m/s, against 6.31 m/s for the vent. Speed alone had an obvious answer, which is what led to the stability constraint.",
       negative: true,
     },
     {
-      name: "Is three repeats enough for the real drops?",
-      question: "How many physical drops per design does the comparison need?",
-      method: "Power estimate assuming 0.06 m/s drop-to-drop noise.",
+      name: "What a person would try",
+      question:
+        "Can a hand-made porous design be both slow and self-righting?",
+      method:
+        "Nine designs (vents, hole rings, slots, combinations) run through the same CFD at 0° and 10°.",
       result:
-        "Three repeats can detect a 0.139 m/s gap, about the same size as the vent's whole 0.14 m/s gain, so three repeats per design is not enough.",
+        "None self-righted. Holes alone only give stability near 50% open area, which lands at 7.2 m/s.",
+      negative: true,
+    },
+    {
+      name: "The hand-drawn star",
+      question:
+        "Once the data pointed to arms, could we just draw a star ourselves?",
+      method:
+        "A hand-drawn six-arm star, run through CFD at 0°, 10° and 20°.",
+      result:
+        "It lands at 6.46 m/s and is stable at 10° (Cm_α −2.7e-3), but unstable at 20° (+6.1e-3). BO's design is stable at both.",
+      negative: true,
+    },
+    {
+      name: "The optimiser found every loophole",
+      question: "What does BO exploit when the rules are incomplete?",
+      method:
+        "Inspect every BO pick before trusting its score; close each loophole with a rule and throw the affected results away.",
+      result:
+        "Three loopholes. Two-lobed shapes from a grid artefact, stable in only one tilt plane, fixed with a six-fold symmetry rule. Stars that hang to one side, fixed with a centring rule. A flat sheet that never inflated but scored 5.95 m/s in CFD, fixed by requiring at least 1 cm of inflated depth with all lines loaded.",
       negative: true,
     },
   ],
 
   limitations: [
-    "Every number is a simulation estimate. Physical validation is pending, and no design is claimed to win until real drops say so.",
-    "The simulated canopy is rigid, so slits barely open (under 1 mm) and cannot show inflation; their effect enters only through the aerodynamic map.",
-    "Optimising on the surrogate also finds the surrogate's mistakes: checked winners came in 0.06 to 0.17 m/s slower than predicted.",
-    "Payload mass, line length and canopy mass are still placeholders, and the tilted-canopy CFD runs on a coarse mesh.",
+    "Simulation only. The team chose not to do physical drops, so no number on this page is a measurement.",
+    "Steady CFD at one airspeed and two or three tilt angles; there is no dynamic simulation of a full fall.",
+    "Form-finding is one-way with a uniform pressure load, and the payload (about 95 g) and canopy (about 3 g) masses are assumed, not weighed.",
+    "On BO's own picks the surrogate was optimistic by 0.115 m/s on average (RMSE 0.162), and only 2 of 12 designs it predicted stable were stable. Leave-one-out accuracy overstates how well it does on optimiser picks.",
+    "The data set leans towards compact shapes, because shapes that flap never reach CFD.",
+    "The physics is not new: the result resembles a cross (cruciform) parachute. What the search added was finding the arms on its own and tuning them together with a vent.",
   ],
 
   gallery: [
     {
-      file: "parachute-ga-search.mp4",
+      file: "parachute-star-inflation.mp4",
       type: "video",
-      caption: "The GA searching nine shape variables; grey shapes are infeasible",
+      caption:
+        "Form-finding the final design: the six arms fold down into a deep bell",
     },
     {
-      file: "parachute-inflation.mp4",
-      type: "video",
-      caption: "Form-finding, flat cut pattern to inflated canopy",
+      file: "parachute-final-gallery.png",
+      type: "image",
+      caption:
+        "Cut pattern and inflated shape: plain, vent, holes, random sample, hand-drawn star, GA and BO designs",
+    },
+    {
+      file: "parachute-final-progress.png",
+      type: "image",
+      caption: "Best self-righting landing speed against designs sent to CFD",
+    },
+    {
+      file: "parachute-star-tilt20.png",
+      type: "image",
+      caption: "The final design at 20° of tilt, pitching back upright",
     },
     {
       file: "parachute-encoding.mp4",
@@ -215,42 +310,39 @@ export const parachute: Project = {
       caption: "How nine variables make a canopy, always 250 cm² of plastic",
     },
     {
-      file: "parachute-sim-drop.mp4",
+      file: "parachute-ga-search.mp4",
       type: "video",
-      caption: "Simulated drop with virtual RealSense RGB-D, slow motion",
+      caption: "Midway: the GA searching for speed alone, rediscovering the vent",
     },
     {
       file: "parachute-open-area.jpg",
       type: "image",
-      caption: "Landing speed against open area, 45 converged designs",
+      caption: "Midway: landing speed against open area, 45 converged designs",
     },
-    {
-      file: "parachute-surrogate-check.jpg",
-      type: "image",
-      caption: "Fresh CFD against the surrogate's predictions for the GA winners",
-    },
-    {
-      file: "parachute-benchmark.jpg",
-      type: "image",
-      caption: "Optimiser benchmark, median best score against random search",
-    },
+  ],
+
+  timeline: [
+    { when: "Nov 3, 2026", what: "Midway presentation: the GA rediscovers the central vent" },
+    { when: "Nov 2026", what: "Self-righting constraint added; search space cut to the 9 bump weights" },
+    { when: "Nov 26, 2026", what: "Final CFD campaign finished; BO round 4 finds the star" },
+    { when: "Dec 1, 2026", what: "Final presentation" },
   ],
 
   attribution: [
     {
       kind: "built-by-me",
       detail:
-        "All code, simulation, CFD, surrogate modelling, optimisation, firmware and analysis to date.",
+        "All code, CFD, surrogate modelling, optimisation and analysis, run in my environment.",
     },
     {
       kind: "my-contribution-in-a-team",
       detail:
-        "Course team project for ROB-GY 7863B at NYU Tandon with Pranav Lavande and Walter Kimball. The midway presentation was delivered by all three of us.",
+        "Course team project for ROB-GY 7863B (Data-Driven Design) at NYU Tandon with Pranav Lavande and Walter Kimball. Scope decisions, including simulation only and the BO / GA / random comparison, were made together, and the hand-drawn star was drawn by the team.",
     },
     {
       kind: "based-on-external-research",
       detail:
-        "MuJoCo, OpenFOAM, pymoo and scikit-learn are upstream tools; dynamic relaxation (Day, 1965), k-ω SST (Menter, 1994), the VAE (Kingma & Welling, 2014) and NSGA-II (Deb et al., 2002) are upstream methods. Reference drag coefficients from Hoerner (1965).",
+        "OpenFOAM, pymoo, scikit-learn and MuJoCo are upstream tools; dynamic relaxation (Day, 1965), k-ω SST (Menter, 1994), Gaussian-process regression and the level-set shape encoding are upstream methods. The stability reframing came from the course feedback at midway.",
     },
   ],
 
