@@ -74,7 +74,14 @@ const personSchema = {
     name: e.school,
   })),
   knowsAbout: ["Robotics", "Embodied AI", "Autonomous Systems", "ROS 2", "Robot Learning"],
-  sameAs: [profile.github, profile.linkedin, profile.youtube, profile.botopsy],
+  sameAs: [
+    profile.github,
+    profile.linkedin,
+    profile.scholar,
+    profile.orcid,
+    profile.youtube,
+    profile.botopsy,
+  ],
 };
 
 /* ------------------------------------------------------------------ */
@@ -333,6 +340,22 @@ function GithubIcon(props: IconProps) {
   );
 }
 
+function ScholarIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <path d="M12 2 1 9.5l4 2.73V17h2v-3.4L12 17l11-7.5L12 2Zm-5.5 13.6V19c0 1.66 2.46 3 5.5 3s5.5-1.34 5.5-3v-3.4L12 19.35l-5.5-3.75Z" />
+    </svg>
+  );
+}
+
+function OrcidIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <path d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24ZM7.37 17.68H5.93V7.62h1.44v10.06Zm-.72-11.5a.95.95 0 1 1 0-1.9.95.95 0 0 1 0 1.9Zm3.4 1.44h3.9c3.71 0 5.34 2.65 5.34 5.03 0 2.59-2.01 5.03-5.32 5.03h-3.92V7.62Zm1.44 1.3v7.46h2.3c3.26 0 4.01-2.48 4.01-3.73 0-2.04-1.3-3.73-4.09-3.73h-2.22Z" />
+    </svg>
+  );
+}
+
 function LinkedinIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
@@ -396,6 +419,8 @@ function Header() {
             },
             { label: "GitHub", href: profile.github, Icon: GithubIcon, external: true },
             { label: "LinkedIn", href: profile.linkedin, Icon: LinkedinIcon, external: true },
+            { label: "Google Scholar", href: profile.scholar, Icon: ScholarIcon, external: true },
+            { label: "ORCID", href: profile.orcid, Icon: OrcidIcon, external: true },
             { label: "YouTube", href: profile.youtube, Icon: YoutubeIcon, external: true },
             { label: "Botopsy Lab", href: profile.botopsy, Icon: FlaskConical, external: true },
             { label: "Résumé", href: profile.resume, Icon: FileUser, external: true },

@@ -83,6 +83,8 @@ export function buildLlmsTxt(): string {
   );
   out.push(`- [GitHub](${profile.github})`);
   out.push(`- [LinkedIn](${profile.linkedin})`);
+  out.push(`- [Google Scholar](${profile.scholar})`);
+  out.push(`- [ORCID](${profile.orcid})`);
   out.push("");
   out.push("## Contact");
   out.push("");
@@ -117,6 +119,8 @@ export function buildLlmsFullTxt(): string {
   out.push(`- Email: ${profile.email}`);
   out.push(`- GitHub: ${profile.github}`);
   out.push(`- LinkedIn: ${profile.linkedin}`);
+  out.push(`- Google Scholar: ${profile.scholar}`);
+  out.push(`- ORCID: ${profile.orcid}`);
   out.push(`- Languages: ${profile.languages.join(", ")}`);
   out.push("");
 

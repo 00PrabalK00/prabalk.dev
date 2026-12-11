@@ -32,6 +32,8 @@ export const profile = {
   githubUser: "00PrabalK00",
   linkedin: "https://www.linkedin.com/in/prabalk",
   youtube: "https://www.youtube.com/@evtol459",
+  scholar: "https://scholar.google.com/citations?user=6-KF9JUAAAAJ",
+  orcid: "https://orcid.org/0000-0003-2795-4835",
   /** Served from this origin so it always resolves and can be downloaded
    *  directly — no Google sign-in wall, no broken share link. */
   resume: "/Prabal_Khare_Resume.pdf",
