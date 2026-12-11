@@ -18,6 +18,7 @@ import { mira } from "./mira";
 import { opendronekit } from "./opendronekit";
 import { parachute } from "./parachute";
 import { prabalos } from "./prabalos";
+import { relay } from "./relay";
 import { pushpak } from "./pushpak";
 import { ripple } from "./ripple";
 import { robotdrawing } from "./robotdrawing";
@@ -40,6 +41,7 @@ import { vtol } from "./vtol";
  */
 export const PROJECTS: Project[] = [
   // Most recent first.
+  relay,
   parachute,
   ripple,
   wren,

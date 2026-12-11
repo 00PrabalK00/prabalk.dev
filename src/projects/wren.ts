@@ -237,5 +237,5 @@ export const wren: Project = {
     },
   ],
 
-  related: ["ripple", "kurat"],
+  related: ["relay", "ripple", "kurat"],
 };

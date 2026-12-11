@@ -468,7 +468,7 @@ function Work() {
     slugs
       .map((slug) => PROJECTS_BY_SLUG.get(slug))
       .filter((p): p is NonNullable<typeof p> => Boolean(p));
-  const lead = bySlugs(["parachute", "wren"]);
+  const lead = bySlugs(["relay", "parachute", "wren"]);
   // Ripple sits below SMR300.
   const afterSmr300 = bySlugs(["ripple"]);
 
